@@ -6,3 +6,6 @@ dist
 !.env.example
 .DS_Store
 .gauge
+# Hugo build output
+/public/
+.hugo_build.lock

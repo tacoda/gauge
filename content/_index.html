@@ -1,0 +1,493 @@
+---
+title: "gauge"
+seo_title: "gauge — a test framework for LLM prompts"
+description: "gauge is a test framework for LLM prompts. Write evals in Markdown, run them like tests. Built for engineers building and using agent harnesses."
+favicon: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎯</text></svg>"
+styles:
+  - "daylight/gauge.css"
+---
+<button class="menu-btn" onclick="document.querySelector('.sidebar').classList.toggle('open')">☰</button>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand">
+      <span class="logo">🎯</span>
+      <h1>gauge</h1>
+      <span class="ver">v1.2</span>
+    </div>
+    <p class="tagline">A test framework for LLM prompts.</p>
+    <nav class="toc" id="toc">
+      <span class="group">Start</span>
+      <a href="#home"><span class="dot"></span>Overview</a>
+      <a href="#quickstart"><span class="dot"></span>Quickstart</a>
+      <a href="#format"><span class="dot"></span>Eval format</a>
+      <span class="group">Reference</span>
+      <a href="#scenarios"><span class="dot"></span>Scenarios</a>
+      <a href="#providers"><span class="dot"></span>Providers</a>
+      <a href="#assertions"><span class="dot"></span>Assertions</a>
+      <a href="#matrix"><span class="dot"></span>Matrix cases</a>
+      <a href="#cli"><span class="dot"></span>CLI &amp; reporters</a>
+      <a href="#baselines"><span class="dot"></span>Regression baselines</a>
+      <a href="#config"><span class="dot"></span>Config &amp; caching</a>
+      <a href="#plugins"><span class="dot"></span>Custom providers &amp; scorers</a>
+      <span class="group">More</span>
+      <a href="#harness"><span class="dot"></span>Testing a harness</a>
+      <a href="https://www.npmjs.com/package/gauge-eval" target="_blank"><span class="dot"></span>npm ↗</a>
+      <a href="https://github.com/tacoda/gauge" target="_blank"><span class="dot"></span>GitHub ↗</a>
+    </nav>
+  </aside>
+
+  <main>
+  <div class="content">
+
+    <!-- HOME -->
+    <section class="route" id="home">
+      <div class="hero">
+        <span class="badge">🎯 gauge-eval v1.2.0 · MIT · Bun + TypeScript</span>
+        <h2>Test your prompts <span class="grad">like you test your code.</span></h2>
+        <p class="lead">Prompts drift. Harnesses and the tooling around them break in ways unit tests never catch.
+        <b>gauge</b> treats prompt evaluation like a test suite — declarative specs, a runner, assertions,
+        CI-friendly reporters — decoupled from whatever language your harness is written in.</p>
+        <div class="install">
+          <span class="dollar">$</span><span id="install-cmd">npx gauge-eval run</span>
+          <button onclick="copyInstall()">Copy</button>
+        </div>
+        <div class="cta">
+          <a class="btn primary" href="#quickstart">Get started →</a>
+          <a class="btn ghost" href="https://github.com/tacoda/gauge" target="_blank">Star on GitHub</a>
+        </div>
+      </div>
+
+      <div class="term">
+        <div class="bar"><i class="r"></i><i class="y"></i><i class="g"></i></div>
+<pre><span class="prompt">$</span> <span class="cmd">gauge run</span>
+<span class="ok">✓</span> evals/router.eval.md › password-reset <span class="dim">(1293ms)</span>
+  <span class="ok">✓</span> <span class="dim">contains "auth"</span>
+  <span class="ok">✓</span> <span class="dim">llm-rate "routes without asking a clarifying question" &gt;= 0.8</span>
+<span class="ok">✓</span> evals/router.eval.md › refund <span class="dim">(1170ms)</span>
+  <span class="ok">✓</span> <span class="dim">equals "billing"</span>
+<span class="no">✗</span> evals/summarize.eval.md <span class="dim">(980ms)</span>
+  <span class="warn">⚠ regression</span> <span class="dim">— score dropped 0.91 → 0.62</span>
+  <span class="no">✗</span> llm-judge "faithful to the source" <span class="dim">— judge failed: invents a statistic</span>
+
+<span class="cmd">2 passed, 1 failed, 3 total</span></pre>
+      </div>
+
+      <h3>Why gauge</h3>
+      <div class="grid">
+        <div class="card"><h4><span class="ic b">📝</span>Specs, not scripts</h4><p>Evals are Markdown files with YAML frontmatter. The prompt is the body. No glue code, no framework lock-in.</p></div>
+        <div class="card"><h4><span class="ic g">🎬</span>Given / When / Then</h4><p>A <code>scenario</code> sets up the world — agent <code>system</code> prompt and shared context. The prompt is the action, assertions are the expectations.</p></div>
+        <div class="card"><h4><span class="ic g">🌐</span>Language-agnostic</h4><p>The <code>exec</code> provider shells out to any harness — Python, Go, Rust — over stdin/stdout.</p></div>
+        <div class="card"><h4><span class="ic b">⚖️</span>Real scoring</h4><p>Exact match, regex, JSON-schema, embedding similarity, LLM-as-judge, 0–1 rated thresholds.</p></div>
+        <div class="card"><h4><span class="ic r">📉</span>Regression baselines</h4><p>Snapshot a passing run. Later runs flag anything that regressed — and fail the build.</p></div>
+        <div class="card"><h4><span class="ic g">⚡</span>Fast &amp; cheap</h4><p>Bounded concurrency, automatic retries, opt-in response caching.</p></div>
+        <div class="card"><h4><span class="ic b">🔌</span>Extensible</h4><p>OpenAI, Anthropic, Gemini, Mistral, GLM, Hugging Face, OpenRouter, Ollama, Azure built in — plus a generic OpenAI-compatible adapter. Register custom providers and scorers with one function.</p></div>
+      </div>
+    </section>
+
+    <!-- QUICKSTART -->
+    <section class="route" id="quickstart">
+      <h2>Quickstart</h2>
+      <p class="lead">From zero to a passing eval in three steps.</p>
+
+      <h3>1. Set your API key</h3>
+      <p>gauge reads keys from the environment (or a <code class="inline">.env</code> file in the working directory).</p>
+<pre><span class="c"># OpenAI, Anthropic, or both</span>
+export OPENAI_API_KEY=sk-...
+export ANTHROPIC_API_KEY=sk-ant-...</pre>
+
+      <h3>2. Write an eval</h3>
+      <p>Create <code class="inline">evals/router.eval.md</code>. Frontmatter is config; the body is the prompt.</p>
+<pre><span class="p">---</span>
+<span class="k">provider:</span> <span class="s">openai/gpt-4o-mini</span>
+<span class="c"># scenario = the setup (BDD "Given"): the agent + shared context</span>
+<span class="k">scenario:</span>
+  <span class="k">system:</span> <span class="s">|</span>
+    <span class="s">You are a support router. Reply with one lowercase category slug</span>
+    <span class="s">(auth, billing, technical, other). No punctuation.</span>
+  <span class="k">vars:</span>
+    <span class="k">input:</span> <span class="s">"I forgot my password"</span>
+<span class="k">assert:</span>
+  - <span class="k">contains:</span> <span class="s">"auth"</span>
+  - <span class="k">llm-judge:</span> <span class="s">"Routes correctly without asking a clarifying question"</span>
+<span class="p">---</span>
+
+User request: {{input}}</pre>
+
+      <h3>3. Run it</h3>
+<pre><span class="prompt">$</span> npx gauge-eval run</pre>
+      <div class="term">
+        <div class="bar"><i class="r"></i><i class="y"></i><i class="g"></i></div>
+<pre><span class="ok">✓</span> evals/router.eval.md <span class="dim">(1293ms)</span>
+  <span class="ok">✓</span> <span class="dim">contains "auth"</span>
+  <span class="ok">✓</span> <span class="dim">llm-judge "Routes correctly without asking a clarifying question"</span>
+
+<span class="cmd">1 passed, 0 failed, 1 total</span></pre>
+      </div>
+      <div class="note">gauge discovers <code class="inline">**/*.eval.md</code> and <code class="inline">**/*.eval.yaml</code> automatically. Exit code is non-zero on failure — drop it straight into CI.</div>
+
+      <div class="pager"><span></span><a href="#format">Eval format →</a></div>
+    </section>
+
+    <!-- FORMAT -->
+    <section class="route" id="format">
+      <h2>Eval format</h2>
+      <p class="lead">One file is one eval: a prompt, the variables it needs, and the assertions its output must satisfy.</p>
+      <p>Two shapes are supported. Markdown with YAML frontmatter — best when the prompt is real prose:</p>
+<pre><span class="p">---</span>
+<span class="k">provider:</span> <span class="s">anthropic/claude-opus-4-8</span>
+<span class="c"># scenario is optional — it sets up the world before the prompt runs</span>
+<span class="k">scenario:</span>
+  <span class="k">system:</span> <span class="s">You are a patient science teacher.</span>
+<span class="k">vars:</span>
+  <span class="k">topic:</span> <span class="s">photosynthesis</span>
+<span class="k">assert:</span>
+  - <span class="k">contains:</span> <span class="s">"sunlight"</span>
+<span class="p">---</span>
+
+Explain {{topic}} to a 10-year-old in two sentences.</pre>
+      <p>The optional <code class="inline">scenario</code> block is the setup step — the agent <code class="inline">system</code> prompt and shared context. See <a href="#scenarios">Scenarios</a> for the full picture; skip it for a bare prompt.</p>
+      <p>…or a single YAML document — handy for matrix-heavy, prose-light cases (the prompt lives in a <code class="inline">prompt:</code> field):</p>
+<pre><span class="k">provider:</span> <span class="s">openai/gpt-4o</span>
+<span class="k">prompt:</span> <span class="s">"Classify sentiment (pos/neg): {{text}}"</span>
+<span class="k">assert:</span>
+  - <span class="k">regex:</span> <span class="s">"/^(pos|neg)$/"</span></pre>
+
+      <h3>Variables</h3>
+      <p><code class="inline">{{name}}</code> placeholders in the prompt are filled from <code class="inline">vars</code>. A missing variable is an error, not a silent blank — so typos surface immediately.</p>
+
+      <div class="pager"><a href="#quickstart">← Quickstart</a><a href="#scenarios">Scenarios →</a></div>
+    </section>
+
+    <!-- SCENARIOS -->
+    <section class="route" id="scenarios">
+      <h2>Scenarios</h2>
+      <p class="lead">If you like BDD, the pieces line up: a <b>scenario</b> is the <b>Given</b>, the prompt body is the <b>When</b>, and <code class="inline">assert</code> is the <b>Then</b>. The scenario sets up the world before the prompt runs.</p>
+
+      <table>
+        <tr><th>BDD</th><th>gauge</th></tr>
+        <tr><td>Given — set up the world</td><td><code>scenario</code> (<code>system</code> + <code>vars</code>)</td></tr>
+        <tr><td>When — the action</td><td>the prompt body + <code>vars</code></td></tr>
+        <tr><td>Then — the expectation</td><td><code>assert</code></td></tr>
+        <tr><td>Examples / table</td><td><code>cases</code></td></tr>
+      </table>
+
+      <p><code class="inline">system</code> becomes the model's system / agent instruction; <code class="inline">vars</code> form the base layer that spec- and case-level vars merge over. Both are rendered with the case's vars, so a scenario can interpolate <code class="inline">{{...}}</code> too.</p>
+<pre><span class="p">---</span>
+<span class="k">provider:</span> <span class="s">anthropic/claude-opus-4-8</span>
+<span class="k">scenario:</span>
+  <span class="k">system:</span> <span class="s">You are a terse support router. Queues: {{queues}}.</span>
+  <span class="k">vars:</span>
+    <span class="k">queues:</span> <span class="s">"auth, billing, other"</span>
+<span class="k">assert:</span>
+  - <span class="k">regex:</span> <span class="s">"/^(auth|billing|other)$/"</span>
+<span class="p">---</span>
+
+Classify: {{input}}</pre>
+
+      <h3>Var precedence</h3>
+      <p>Last wins: <code class="inline">scenario.vars</code> → spec <code class="inline">vars</code> → case <code class="inline">vars</code>. A scenario sets the shared defaults; individual cases override what they need.</p>
+
+      <h3>How <code class="inline">system</code> reaches the model</h3>
+      <p>It maps to each provider's native system role — an OpenAI/Azure system message, Anthropic's top-level <code class="inline">system</code>, Gemini's <code class="inline">systemInstruction</code>, Ollama's <code class="inline">system</code>. The <code class="inline">exec</code> provider receives it as the <code class="inline">GAUGE_SYSTEM</code> environment variable, so stdin stays the bare prompt.</p>
+
+      <div class="note">Reuse one agent across many checks: put the <code class="inline">system</code> and shared context in <code class="inline">scenario</code>, then drive it with a <a href="#matrix">matrix of cases</a> — each case is one example of the same set-up world.</div>
+
+      <div class="pager"><a href="#format">← Eval format</a><a href="#providers">Providers →</a></div>
+    </section>
+
+    <!-- PROVIDERS -->
+    <section class="route" id="providers">
+      <h2>Providers</h2>
+      <p class="lead">Where the prompt runs. Use the <code class="inline">vendor/model</code> shorthand, or the object form for providers that need more.</p>
+      <table>
+        <tr><th>Provider</th><th>Spec</th><th>Notes</th></tr>
+        <tr><td><span class="chip blue">openai</span></td><td><code>openai/gpt-4o-mini</code></td><td>Reads <code>OPENAI_API_KEY</code></td></tr>
+        <tr><td><span class="chip blue">anthropic</span></td><td><code>anthropic/claude-opus-4-8</code></td><td>Reads <code>ANTHROPIC_API_KEY</code></td></tr>
+        <tr><td><span class="chip blue">google</span></td><td><code>google/gemini-1.5-flash</code></td><td>Reads <code>GEMINI_API_KEY</code></td></tr>
+        <tr><td><span class="chip blue">mistral</span></td><td><code>mistral/mistral-large-latest</code></td><td>Reads <code>MISTRAL_API_KEY</code></td></tr>
+        <tr><td><span class="chip blue">glm</span></td><td><code>glm/glm-4.6</code></td><td>Zhipu / Z.AI · <code>GLM_API_KEY</code> · <code>GLM_BASE_URL</code> for CN</td></tr>
+        <tr><td><span class="chip blue">huggingface</span></td><td><code>hf/meta-llama/Llama-3.3-70B-Instruct</code></td><td>Router for OSS models · <code>HF_TOKEN</code></td></tr>
+        <tr><td><span class="chip blue">openrouter</span></td><td><code>openrouter/anthropic/claude-3.5-sonnet</code></td><td>Gateway to many vendors · <code>OPENROUTER_API_KEY</code></td></tr>
+        <tr><td><span class="chip green">ollama</span></td><td><code>ollama/llama3</code></td><td>Local, no key · <code>OLLAMA_HOST</code></td></tr>
+        <tr><td><span class="chip blue">azure</span></td><td><code>azure/my-deployment</code></td><td><code>AZURE_OPENAI_ENDPOINT</code> + <code>_API_KEY</code></td></tr>
+        <tr><td><span class="chip green">openai-compat</span></td><td>object form ↓</td><td>Any OpenAI-compatible host — DeepSeek, Groq, Together, …</td></tr>
+        <tr><td><span class="chip green">exec</span></td><td>object form ↓</td><td>Shell out to any harness</td></tr>
+      </table>
+      <div class="note">Native providers report token usage, and gauge estimates per-run <b>cost</b> from a built-in price table — shown in the tty and JSON reporters and in <code class="inline">gauge report</code>. Override prices with the <code class="inline">GAUGE_PRICING</code> env var.</div>
+
+      <h3>The exec provider — test any harness, any language</h3>
+      <p>This is the escape hatch that makes gauge work for tooling built on top of harnesses. The rendered prompt is written to the command's <b>stdin</b>; its <b>stdout</b> becomes the output. Your harness stays in whatever language it's written in.</p>
+<pre><span class="p">---</span>
+<span class="k">provider:</span>
+  <span class="k">type:</span> <span class="s">exec</span>
+  <span class="k">command:</span> <span class="s">"python my_agent.py --tool-router"</span>
+<span class="k">assert:</span>
+  - <span class="k">llm-judge:</span> <span class="s">"Selected the search tool, not the calculator"</span>
+<span class="p">---</span>
+
+Find me flights to Lisbon under $600.</pre>
+      <div class="note">Because <code class="inline">exec</code> speaks stdin/stdout, the same eval suite works whether your agent is in Python, Go, Rust, or a shell script. The contract is the prompt and the output — never the implementation.</div>
+
+      <h3>Any OpenAI-compatible host</h3>
+      <p>Most vendors speak the OpenAI chat API. Point the <code class="inline">openai-compat</code> object form at any base URL and name the env var holding the key — DeepSeek, Groq, Together, Fireworks, and more, without waiting for a built-in shorthand.</p>
+<pre><span class="k">provider:</span>
+  <span class="k">type:</span> <span class="s">openai-compat</span>
+  <span class="k">baseUrl:</span> <span class="s">https://api.deepseek.com/v1</span>
+  <span class="k">model:</span> <span class="s">deepseek-chat</span>
+  <span class="k">apiKeyEnv:</span> <span class="s">DEEPSEEK_API_KEY</span></pre>
+
+      <div class="pager"><a href="#scenarios">← Scenarios</a><a href="#assertions">Assertions →</a></div>
+    </section>
+
+    <!-- ASSERTIONS -->
+    <section class="route" id="assertions">
+      <h2>Assertions</h2>
+      <p class="lead">Each assertion is a one-key object. A case passes when every assertion passes.</p>
+      <table>
+        <tr><th>Assertion</th><th>Passes when</th></tr>
+        <tr><td><code>equals: "x"</code></td><td>output is exactly <code>x</code></td></tr>
+        <tr><td><code>contains: "x"</code></td><td>output contains <code>x</code></td></tr>
+        <tr><td><code>regex: "/x/i"</code></td><td>output matches — bare pattern or <code>/pattern/flags</code></td></tr>
+        <tr><td><code>llm-judge: "rubric"</code></td><td>a judge model grades the output PASS against the rubric</td></tr>
+        <tr><td><code>llm-rate: { rubric, min }</code></td><td>a judge rates the output 0–1; passes at or above <code>min</code></td></tr>
+        <tr><td><code>json-schema: {…}</code></td><td>output parses as JSON and validates against the schema</td></tr>
+        <tr><td><code>similarity: { reference, min }</code></td><td>embedding cosine of output vs <code>reference</code> ≥ <code>min</code></td></tr>
+      </table>
+
+      <h3>Deterministic checks</h3>
+<pre><span class="k">assert:</span>
+  - <span class="k">equals:</span> <span class="s">"billing"</span>
+  - <span class="k">contains:</span> <span class="s">"refund"</span>
+  - <span class="k">regex:</span> <span class="s">"/^(auth|billing|other)$/"</span>   <span class="c"># JS has no (?i) — use /.../i</span></pre>
+
+      <h3>LLM-as-judge</h3>
+      <p>When correctness is fuzzy, let a model grade it. <code class="inline">llm-judge</code> is a binary gate; <code class="inline">llm-rate</code> returns a graded 0–1 score with a threshold — useful for tracking drift over time.</p>
+<pre><span class="k">assert:</span>
+  - <span class="k">llm-judge:</span> <span class="s">"Faithful to the source; invents no facts"</span>
+  - <span class="k">llm-rate:</span>
+      <span class="k">rubric:</span> <span class="s">"Clear enough for a 10-year-old"</span>
+      <span class="k">min:</span> <span class="s">0.8</span></pre>
+      <div style="display:flex; gap:10px; flex-wrap:wrap; margin:14px 0;">
+        <span class="chip pass">✓ PASS · score 0.95</span>
+        <span class="chip fail">✗ FAIL · scored 0.50 (&lt; 0.8)</span>
+        <span class="chip blue">judge: openai/gpt-4o-mini</span>
+      </div>
+      <div class="note">The judge model defaults to <code class="inline">openai/gpt-4o-mini</code>. Override it with the <code class="inline">GAUGE_JUDGE</code> env var or the <code class="inline">judge</code> config key. Every case also gets a numeric <code class="inline">score</code> — the mean of its assertion scores.</div>
+
+      <h3>Structured output &amp; similarity</h3>
+      <p>For agents that emit JSON — tool calls, structured plans — validate the shape with <code class="inline">json-schema</code>. For fuzzy text targets, <code class="inline">similarity</code> scores embedding cosine against a reference.</p>
+<pre><span class="k">assert:</span>
+  - <span class="k">json-schema:</span>
+      <span class="k">type:</span> <span class="s">object</span>
+      <span class="k">required:</span> [<span class="s">tool</span>, <span class="s">args</span>]
+      <span class="k">properties:</span>
+        <span class="k">tool:</span> { <span class="k">enum:</span> [<span class="s">web_search</span>, <span class="s">calculator</span>] }
+  - <span class="k">similarity:</span>
+      <span class="k">reference:</span> <span class="s">"The capital of France is Paris."</span>
+      <span class="k">min:</span> <span class="s">0.8</span></pre>
+      <div class="note"><code class="inline">similarity</code> uses OpenAI embeddings (<code class="inline">text-embedding-3-small</code> by default; set <code class="inline">GAUGE_EMBED_MODEL</code>). Need a different check entirely? Register your own — see <a href="#plugins">Custom providers &amp; scorers</a>.</div>
+
+      <div class="pager"><a href="#providers">← Providers</a><a href="#matrix">Matrix cases →</a></div>
+    </section>
+
+    <!-- MATRIX -->
+    <section class="route" id="matrix">
+      <h2>Matrix cases</h2>
+      <p class="lead">One prompt, many inputs. Spec-level <code class="inline">vars</code> and <code class="inline">assert</code> are shared; each case merges its own vars over them and appends its own assertions.</p>
+<pre><span class="p">---</span>
+<span class="k">provider:</span> <span class="s">openai/gpt-4o-mini</span>
+<span class="k">assert:</span>
+  - <span class="k">regex:</span> <span class="s">"/^(auth|billing|technical|other)$/"</span>   <span class="c"># every case</span>
+<span class="k">cases:</span>
+  - <span class="k">name:</span> <span class="s">password-reset</span>
+    <span class="k">vars:</span> { <span class="k">input:</span> <span class="s">"I forgot my password"</span> }
+    <span class="k">assert:</span> [{ <span class="k">equals:</span> <span class="s">"auth"</span> }]
+  - <span class="k">name:</span> <span class="s">refund</span>
+    <span class="k">vars:</span> { <span class="k">input:</span> <span class="s">"I want a refund"</span> }
+    <span class="k">assert:</span> [{ <span class="k">equals:</span> <span class="s">"billing"</span> }]
+<span class="p">---</span>
+
+Classify the request into one category slug: {{input}}</pre>
+      <div class="term">
+        <div class="bar"><i class="r"></i><i class="y"></i><i class="g"></i></div>
+<pre><span class="ok">✓</span> evals/router.eval.md › password-reset <span class="dim">(1293ms)</span>
+  <span class="ok">✓</span> <span class="dim">regex /^(auth|billing|technical|other)$/</span>
+  <span class="ok">✓</span> <span class="dim">equals "auth"</span>
+<span class="ok">✓</span> evals/router.eval.md › refund <span class="dim">(1170ms)</span>
+  <span class="ok">✓</span> <span class="dim">equals "billing"</span>
+
+<span class="cmd">2 passed, 0 failed, 2 total</span></pre>
+      </div>
+      <div class="pager"><a href="#assertions">← Assertions</a><a href="#cli">CLI &amp; reporters →</a></div>
+    </section>
+
+    <!-- CLI -->
+    <section class="route" id="cli">
+      <h2>CLI &amp; reporters</h2>
+      <p class="lead">A few commands, a handful of flags, exit codes that mean something.</p>
+<pre><span class="prompt">$</span> gauge init                    <span class="c"># scaffold gauge.config.yaml + example eval</span>
+<span class="prompt">$</span> gauge run [paths...] <span class="p">[-r tty|json|junit|html] [-f &lt;substr&gt;] [-u] [-c &lt;n&gt;] [--cache]</span>
+<span class="prompt">$</span> gauge watch [paths...]        <span class="c"># re-run on change</span>
+<span class="prompt">$</span> gauge report                  <span class="c"># reprint last run — with cost + baseline diffs</span></pre>
+      <table>
+        <tr><th>Flag</th><th>Effect</th></tr>
+        <tr><td><code>-r, --reporter</code></td><td><span class="chip blue">tty</span> (default) · <code>json</code> · <code>junit</code> · <code>html</code></td></tr>
+        <tr><td><code>-f, --filter</code></td><td>keep only specs whose path matches the substring</td></tr>
+        <tr><td><code>-u, --update-baseline</code></td><td>save this run as the regression baseline</td></tr>
+        <tr><td><code>-c, --concurrency</code></td><td>max cases in parallel (default 5)</td></tr>
+        <tr><td><code>--cache / --no-cache</code></td><td>cache provider responses on disk</td></tr>
+      </table>
+      <h3>Reporters</h3>
+      <div class="grid">
+        <div class="card"><h4><span class="ic b">🖥️</span>tty</h4><p>Colorized pass/fail for humans. The default.</p></div>
+        <div class="card"><h4><span class="ic g">{ }</span>json</h4><p>Machine-readable — pipe into dashboards or scripts.</p></div>
+        <div class="card"><h4><span class="ic r">CI</span>junit</h4><p>JUnit XML for GitHub Actions, GitLab, Jenkins, and friends.</p></div>
+        <div class="card"><h4><span class="ic b">🌐</span>html</h4><p>One self-contained page — inline styles, no external assets, light/dark aware. <code class="inline">gauge run -r html &gt; report.html</code>.</p></div>
+      </div>
+      <div class="pager"><a href="#matrix">← Matrix cases</a><a href="#baselines">Regression baselines →</a></div>
+    </section>
+
+    <!-- BASELINES -->
+    <section class="route" id="baselines">
+      <h2>Regression baselines</h2>
+      <p class="lead">The feature that turns a test runner into an eval framework: catch the day your prompt quietly gets worse.</p>
+<pre><span class="prompt">$</span> gauge run -u        <span class="c"># snapshot this run as the baseline</span>
+<span class="prompt">$</span> gauge run           <span class="c"># later runs compare against it</span></pre>
+      <p>A case <b>regresses</b> — and fails the run — when:</p>
+      <ul>
+        <li>it was passing in the baseline and now fails,</li>
+        <li>its score drops by more than <code class="inline">0.05</code>, or</li>
+        <li>(for assertion-free cases) its output changes.</li>
+      </ul>
+      <div class="term">
+        <div class="bar"><i class="r"></i><i class="y"></i><i class="g"></i></div>
+<pre><span class="warn">⚠ 1 regression(s) vs baseline.</span>
+
+<span class="no">✗</span> evals/summarize.eval.md <span class="dim">(980ms)</span>
+  <span class="warn">⚠ regression</span> <span class="dim">— score dropped 0.91 → 0.62</span>
+
+<span class="cmd">0 passed, 1 failed, 1 total</span>   <span class="dim">exit 1</span></pre>
+      </div>
+      <p>Every run is also written to <code class="inline">.gauge/last-run.json</code> for <code class="inline">gauge report</code>. Add <code class="inline">.gauge/</code> to your <code class="inline">.gitignore</code> — or commit <code class="inline">baseline.json</code> if you want the baseline versioned with the code.</p>
+      <div class="pager"><a href="#cli">← CLI &amp; reporters</a><a href="#config">Config &amp; caching →</a></div>
+    </section>
+
+    <!-- CONFIG -->
+    <section class="route" id="config">
+      <h2>Config &amp; caching</h2>
+      <p class="lead">Optional <code class="inline">gauge.config.yaml</code> in the working directory sets defaults. CLI flags always win.</p>
+<pre><span class="k">paths:</span> [<span class="s">evals</span>]
+<span class="k">reporter:</span> <span class="s">tty</span>           <span class="c"># tty | json | junit | html</span>
+<span class="k">judge:</span> <span class="s">openai/gpt-4o-mini</span>
+<span class="k">filter:</span> <span class="s">""</span>
+<span class="k">concurrency:</span> <span class="s">5</span>
+<span class="k">cache:</span> <span class="s">false</span></pre>
+      <h3>Response caching</h3>
+      <p>With <code class="inline">--cache</code> (or <code class="inline">cache: true</code>), identical <code class="inline">(model, prompt)</code> calls are served from <code class="inline">.gauge/cache</code>. Two wins: re-runs are near-instant, and runs become deterministic — which pairs well with baselines.</p>
+      <div class="term">
+        <div class="bar"><i class="r"></i><i class="y"></i><i class="g"></i></div>
+<pre><span class="prompt">$</span> time gauge run --cache   <span class="c"># first run — live API</span>
+<span class="dim">... 2.96s</span>
+<span class="prompt">$</span> time gauge run --cache   <span class="c"># second run — cache hit</span>
+<span class="dim">... 0.07s</span></pre>
+      </div>
+      <div class="note">Requests automatically retry on transient errors (429 and 5xx) with exponential backoff, so a flaky rate limit won't fail your suite.</div>
+      <div class="pager"><a href="#baselines">← Regression baselines</a><a href="#plugins">Custom providers →</a></div>
+    </section>
+
+    <!-- PLUGINS -->
+    <section class="route" id="plugins">
+      <h2>Custom providers &amp; scorers</h2>
+      <p class="lead">Use gauge as a library and register your own vendor or assertion with one function.</p>
+      <h3>A custom provider</h3>
+<pre><span class="k">import</span> { registerProvider } <span class="k">from</span> <span class="s">"gauge-eval"</span>;
+
+registerProvider(<span class="s">"myllm"</span>, () => ({
+  vendor: <span class="s">"myllm"</span>,
+  <span class="k">async</span> complete({ model, prompt }) {
+    <span class="k">const</span> output = <span class="k">await</span> callMyModel(model, prompt);
+    <span class="k">return</span> { output, latencyMs: 0 };
+  },
+}));</pre>
+      <p>Then reference it in any spec:</p>
+<pre><span class="k">provider:</span> <span class="s">myllm/some-model</span></pre>
+
+      <h3>A custom scorer</h3>
+      <p>The key you register becomes the assertion name. Return <code class="inline">{ pass, score, label, message }</code>.</p>
+<pre><span class="k">import</span> { registerScorer } <span class="k">from</span> <span class="s">"gauge-eval"</span>;
+
+registerScorer(<span class="s">"word-count-under"</span>, (value, output) => {
+  <span class="k">const</span> limit = value <span class="k">as</span> number;
+  <span class="k">const</span> n = output.split(/\s+/).filter(Boolean).length;
+  <span class="k">return</span> {
+    pass: n &lt;= limit, score: n &lt;= limit ? 1 : 0,
+    label: <span class="s">`word-count-under ${limit}`</span>,
+    message: n &lt;= limit ? <span class="s">""</span> : <span class="s">`${n} words`</span>,
+  };
+});</pre>
+<pre><span class="k">assert:</span>
+  - <span class="k">word-count-under:</span> <span class="s">50</span></pre>
+      <p>The library also exports the runner, parser, scorers, and store, so you can build gauge into a larger workflow:</p>
+<pre><span class="k">import</span> { parseSpec, runAll } <span class="k">from</span> <span class="s">"gauge-eval"</span>;
+
+<span class="k">const</span> spec = parseSpec(<span class="s">"x.eval.md"</span>, source);
+<span class="k">const</span> results = <span class="k">await</span> runAll([spec], { concurrency: 8 });</pre>
+      <div class="pager"><a href="#config">← Config &amp; caching</a><a href="#harness">Testing a harness →</a></div>
+    </section>
+
+    <!-- HARNESS -->
+    <section class="route" id="harness">
+      <h2>Testing an agent harness</h2>
+      <p class="lead">gauge was built for the layer most eval tools ignore: the tooling wrapped around a model — routers, tool-selectors, retrievers, multi-step agents.</p>
+
+      <h3>The pattern</h3>
+      <ul>
+        <li><b>Expose a text-in / text-out entry point</b> in your harness (a subcommand, a script).</li>
+        <li><b>Point the <code class="inline">exec</code> provider at it.</b> gauge feeds the prompt on stdin, reads the result on stdout.</li>
+        <li><b>Assert on behavior</b> — the tool it picked, the route it chose, the faithfulness of the answer.</li>
+        <li><b>Baseline it</b> so a prompt tweak that breaks tool selection fails CI instead of shipping.</li>
+      </ul>
+
+      <h3>Example: a tool-router regression suite</h3>
+<pre><span class="p">---</span>
+<span class="k">provider:</span>
+  <span class="k">type:</span> <span class="s">exec</span>
+  <span class="k">command:</span> <span class="s">"node dist/agent.js --print-tool"</span>
+<span class="k">cases:</span>
+  - <span class="k">name:</span> <span class="s">weather-needs-search</span>
+    <span class="k">vars:</span> { <span class="k">q:</span> <span class="s">"what's the weather in Lisbon?"</span> }
+    <span class="k">assert:</span> [{ <span class="k">equals:</span> <span class="s">"web_search"</span> }]
+  - <span class="k">name:</span> <span class="s">math-needs-calc</span>
+    <span class="k">vars:</span> { <span class="k">q:</span> <span class="s">"what is 4.2% of 1,900?"</span> }
+    <span class="k">assert:</span> [{ <span class="k">equals:</span> <span class="s">"calculator"</span> }]
+<span class="p">---</span>
+
+{{q}}</pre>
+      <div class="note">Wire <code class="inline">gauge run --reporter junit</code> into CI and gate merges on it. Now "the model got worse" is a red build, not a support ticket three weeks later.</div>
+
+      <div class="pager"><a href="#plugins">← Custom providers</a><a href="#home">Back to overview →</a></div>
+    </section>
+
+  </div>
+  </main>
+</div>
+
+<script>
+  const routes = ["home","quickstart","format","scenarios","providers","assertions","matrix","cli","baselines","config","plugins","harness"];
+  function show(id) {
+    if (!routes.includes(id)) id = "home";
+    document.querySelectorAll("section.route").forEach(s => s.classList.toggle("active", s.id === id));
+    document.querySelectorAll("#toc a").forEach(a => a.classList.toggle("active", a.getAttribute("href") === "#" + id));
+    document.querySelector(".sidebar").classList.remove("open");
+    window.scrollTo({ top: 0, behavior: "instant" in window ? "instant" : "auto" });
+  }
+  window.addEventListener("hashchange", () => show(location.hash.slice(1)));
+  show(location.hash.slice(1) || "home");
+
+  function copyInstall() {
+    navigator.clipboard.writeText("npx gauge-eval run").then(() => {
+      const b = event.target; const t = b.textContent; b.textContent = "Copied ✓";
+      setTimeout(() => b.textContent = t, 1400);
+    });
+  }
+</script>
